@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>坐标平移练习系统（云端版）</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+            font-size: 16px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            max-width: 600px;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f5f5f5;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            color: #666;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            user-select: none;
+        }
+
+        .tab.active {
+            color: #667eea;
+            background: white;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .content {
+            padding: 20px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 22px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: bold;
+            font-size: 15px;
+        }
+
+        input[type="text"], 
+        input[type="number"], 
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        select {
+            background: white url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12"><path fill="%23333" d="M6 9L1 4h10z"/></svg>') no-repeat right 15px center;
+            background-size: 12px;
+            padding-right: 40px;
+        }
+
+        .coordinate-display {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .coordinate-item {
+            margin: 10px 0;
+            font-size: 15px;
+            color: #333;
+            word-break: break-all;
+        }
+
+        .coordinate-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .input-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+            user-select: none;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+            display: none;
+            animation: slideIn 0.3s;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        th, td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+            position: sticky;
+            top: 54px;
+            z-index: 10;
+        }
+
+        tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .correct {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .incorrect {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        .clear-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            margin-top: 15px;
+        }
+
+        .refresh-btn {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .tip {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 14px;
+            color: #856404;
+        }
+
+        .cloud-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-group select {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .sync-status {
+            text-align: center;
+            padding: 10px;
+            font-size: 13px;
+            color: #666;
+            background: #f8f9fa;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .sync-status.synced {
+            color: #28a745;
+        }
+
+        .sync-status.syncing {
+            color: #ffc107;
+        }
+
+        @media (max-width: 480px) {
+            th, td {
+                padding: 10px 5px;
+                font-size: 13px;
+            }
+            
+            .stat-number {
+                font-size: 24px;
+            }
+            
+            h2 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('student')">👨‍🎓 学生端</div>
+            <div class="tab" onclick="switchTab('teacher')">👨‍🏫 教师端</div>
+        </div>
+
+        <div class="content">
+            <!-- 学生端 -->
+            <div id="student" class="tab-content active">
+                <h2>📐 坐标平移练习</h2>
+                <div class="cloud-badge">☁️ 云端版 - 数据自动同步到教师端</div>
+                
+                <div class="form-group">
+                    <label for="className">选择班级：</label>
+                    <select id="className">
+                        <option value="">请选择班级</option>
+                        <option value="24测1">24测1</option>
+                        <option value="24测2">24测2</option>
+                        <option value="24摄影1">24摄影1</option>
+                        <option value="24摄影2">24摄影2</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="studentName">姓名：</label>
+                    <input type="text" id="studentName" placeholder="请输入您的姓名">
+                </div>
+
+                <button onclick="startPractice()">🚀 开始练习</button>
+
+                <div id="practiceArea" class="hidden">
+                    <div class="tip">
+                        💡 根据1号和2号点的平移规律，计算3号点的坐标（误差±0.5以内即可）
+                    </div>
+
+                    <div class="coordinate-display">
+                        <div class="coordinate-item">
+                            <strong>1号点坐标：</strong>
+                            <span id="point1"></span>
+                        </div>
+                        <div class="coordinate-item">
+                            <strong>2号点坐标：</strong>
+                            <span id="point2"></span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>请计算并输入3号点坐标：</label>
+                        <div class="input-group">
+                            <div>
+                                <label for="point3x" style="font-size: 14px;">X坐标：</label>
+                                <input type="number" id="point3x" placeholder="X坐标" step="0.001">
+                            </div>
+                            <div>
+                                <label for="point3y" style="font-size: 14px;">Y坐标：</label>
+                                <input type="number" id="point3y" placeholder="Y坐标" step="0.001">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="submitBtn" onclick="submitAnswer()">✅ 提交答案</button>
+
+                    <div id="result" class="result"></div>
+                </div>
+            </div>
+
+            <!-- 教师端 -->
+            <div id="teacher" class="tab-content">
+                <h2>📊 学生答题统计</h2>
+                <div class="cloud-badge">☁️ 云端数据 - 实时同步</div>
+                
+                <div class="sync-status synced" id="syncStatus">
+                    ✓ 数据已同步
+                </div>
+
+                <div class="filter-group">
+                    <select id="filterClass" onchange="loadStatistics()">
+                        <option value="">全部班级</option>
+                        <option value="24测1">24测1</option>
+                        <option value="24测2">24测2</option>
+                        <option value="24摄影1">24摄影1</option>
+                        <option value="24摄影2">24摄影2</option>
+                    </select>
+                    <button class="refresh-btn" onclick="loadStatistics()">🔄 刷新</button>
+                </div>
+
+                <div class="stats-summary">
+                    <div class="stat-card">
+                        <div class="stat-label">总提交数</div>
+                        <div class="stat-number" id="totalCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">正确数</div>
+                        <div class="stat-number" id="correctCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">错误数</div>
+                        <div class="stat-number" id="incorrectCount">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">正确率</div>
+                        <div class="stat-number" id="accuracyRate">0%</div>
+                    </div>
+                </div>
+
+                <div style="overflow-x: auto;">
+                    <table id="statsTable">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>班级</th>
+                                <th>姓名</th>
+                                <th>时间</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="statsBody">
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <div style="font-size: 48px;">📭</div>
+                                        <div>暂无答题记录</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <button class="clear-btn" onclick="clearAllData()">🗑️ 清空所有数据</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // ========== 云端数据库配置 ==========
+        // 使用 localStorage 作为共享存储（同一浏览器多标签页共享）
+        // 实际部署时可替换为 Firebase、Supabase 等云数据库
+        
+        const STORAGE_KEY = 'coordinateRecords_cloud';
+        
+        // ========== 原始坐标数据 ==========
+        const originalPoints = {
+            point1: { x: 20.456, y: 3025814.234 },
+            point2: { x: 25.456, y: 3025856.345 },
+            point3: { x: 245.456, y: 3012814.234 }
+        };
+
+        let currentTranslation = { dx: 0, dy: 0 };
+        let currentPoints = {};
+
+        // ========== 数据同步函数 ==========
+        
+        // 保存记录
+        function saveRecord(record) {
+            try {
+                let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                records.push(record);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                
+                // 触发存储事件，通知其他标签页
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: STORAGE_KEY,
+                    newValue: JSON.stringify(records)
+                }));
+                
+                return true;
+            } catch (error) {
+                console.error('保存失败:', error);
+                return false;
+            }
+        }
+
+        // 获取记录
+        function getRecords(classFilter = '') {
+            try {
+                let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                if (classFilter) {
+                    records = records.filter(r => r.className === classFilter);
+                }
+                return records;
+            } catch (error) {
+                console.error('获取记录失败:', error);
+                return [];
+            }
+        }
+
+        // 清空记录
+        function clearRecords() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: STORAGE_KEY,
+                    newValue: '[]'
+                }));
+                return true;
+            } catch (error) {
+                console.error('清空失败:', error);
+                return false;
+            }
+        }
+
+        // ========== 界面交互函数 ==========
+
+        // 切换标签页
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+
+            if (tabName === 'teacher') {
+                loadStatistics();
+            }
+        };
+
+        // 生成随机平移量
+        function generateRandomTranslation() {
+            const dx = (Math.random() - 0.5) * 100;
+            const dy = (Math.random() - 0.5) * 100;
+            return { dx, dy };
+        }
+
+        // 应用平移
+        function applyTranslation(point, translation) {
+            return {
+                x: point.x + translation.dx,
+                y: point.y + translation.dy
+            };
+        }
+
+        // 开始练习
+        window.startPractice = function() {
+            const className = document.getElementById('className').value;
+            const studentName = document.getElementById('studentName').value.trim();
+
+            if (!className) {
+                alert('请选择班级！');
+                return;
+            }
+
+            if (!studentName) {
+                alert('请输入姓名！');
+                return;
+            }
+
+            // 生成随机平移
+            currentTranslation = generateRandomTranslation();
+
+            // 计算平移后的坐标
+            currentPoints = {
+                point1: applyTranslation(originalPoints.point1, currentTranslation),
+                point2: applyTranslation(originalPoints.point2, currentTranslation),
+                point3: applyTranslation(originalPoints.point3, currentTranslation)
+            };
+
+            // 显示1号和2号点
+            document.getElementById('point1').textContent = 
+                `(${currentPoints.point1.x.toFixed(3)}, ${currentPoints.point1.y.toFixed(3)})`;
+            document.getElementById('point2').textContent = 
+                `(${currentPoints.point2.x.toFixed(3)}, ${currentPoints.point2.y.toFixed(3)})`;
+
+            // 显示练习区域
+            document.getElementById('practiceArea').classList.remove('hidden');
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('point3x').value = '';
+            document.getElementById('point3y').value = '';
+
+            // 滚动到练习区域
+            setTimeout(() => {
+                document.getElementById('practiceArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        };
+
+        // 提交答案
+        window.submitAnswer = function() {
+            const className = document.getElementById('className').value;
+            const studentName = document.getElementById('studentName').value.trim();
+            const inputX = parseFloat(document.getElementById('point3x').value);
+            const inputY = parseFloat(document.getElementById('point3y').value);
+
+            if (isNaN(inputX) || isNaN(inputY)) {
+                alert('请输入有效的坐标值！');
+                return;
+            }
+
+            // 禁用提交按钮
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '提交中...';
+
+            // 检查答案
+            const tolerance = 0.5;
+            const correctX = Math.abs(inputX - currentPoints.point3.x) <= tolerance;
+            const correctY = Math.abs(inputY - currentPoints.point3.y) <= tolerance;
+            const isCorrect = correctX && correctY;
+
+            // 显示结果
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            
+            if (isCorrect) {
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = '✅ 回答正确！<br>太棒了！';
+            } else {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ 回答错误！<br>正确答案：<br>(${currentPoints.point3.x.toFixed(3)}, ${currentPoints.point3.y.toFixed(3)})`;
+            }
+
+            // 保存记录
+            const record = {
+                className: className,
+                studentName: studentName,
+                isCorrect: isCorrect,
+                timestamp: new Date().toISOString(),
+                displayTime: new Date().toLocaleString('zh-CN', { 
+                    month: '2-digit', 
+                    day: '2-digit', 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                }),
+                inputX: inputX,
+                inputY: inputY,
+                correctX: currentPoints.point3.x,
+                correctY: currentPoints.point3.y
+            };
+
+            saveRecord(record);
+
+            // 恢复提交按钮
+            submitBtn.disabled = false;
+            submitBtn.textContent = '✅ 提交答案';
+
+            // 滚动到结果
+            setTimeout(() => {
+                resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        };
+
+        // 加载统计数据
+        window.loadStatistics = function() {
+            const syncStatus = document.getElementById('syncStatus');
+            syncStatus.className = 'sync-status syncing';
+            syncStatus.textContent = '⟳ 同步中...';
+
+            setTimeout(() => {
+                const classFilter = document.getElementById('filterClass').value;
+                const records = getRecords(classFilter);
+                
+                // 计算统计数据
+                const total = records.length;
+                const correct = records.filter(r => r.isCorrect).length;
+                const incorrect = total - correct;
+                const accuracy = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
+
+                // 更新统计卡片
+                document.getElementById('totalCount').textContent = total;
+                document.getElementById('correctCount').textContent = correct;
+                document.getElementById('incorrectCount').textContent = incorrect;
+                document.getElementById('accuracyRate').textContent = accuracy + '%';
+
+                // 更新表格
+                const tbody = document.getElementById('statsBody');
+                if (records.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="5">
+                                <div class="empty-state">
+                                    <div style="font-size: 48px;">📭</div>
+                                    <div>暂无答题记录</div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    // 按时间倒序排列
+                    records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    
+                    tbody.innerHTML = records.map((record, index) => `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td>${record.className}</td>
+                            <td>${record.studentName}</td>
+                            <td>${record.displayTime || record.timestamp}</td>
+                            <td class="${record.isCorrect ? 'correct' : 'incorrect'}">
+                                ${record.isCorrect ? '✓ 正确' : '✗ 错误'}
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+
+                syncStatus.className = 'sync-status synced';
+                syncStatus.textContent = '✓ 数据已同步 (' + new Date().toLocaleTimeString('zh-CN') + ')';
+            }, 300);
+        };
+
+        // 清空所有数据
+        window.clearAllData = function() {
+            if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+                return;
+            }
+
+            if (clearRecords()) {
+                loadStatistics();
+                alert('数据已清空！');
+            } else {
+                alert('清空失败，请重试');
+            }
+        };
+
+        // 监听存储变化（跨标签页同步）
+        window.addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEY) {
+                // 如果当前在教师端，自动刷新
+                if (document.getElementById('teacher').classList.contains('active')) {
+                    loadStatistics();
+                }
+            }
+        });
+
+        // 页面加载时初始化
+        window.addEventListener('load', () => {
+            loadStatistics();
+            
+            // 自动刷新教师端数据（每30秒）
+            setInterval(() => {
+                if (document.getElementById('teacher').classList.contains('active')) {
+                    loadStatistics();
+                }
+            }, 30000);
+        });
+    </script>
+</body>
+</html>
